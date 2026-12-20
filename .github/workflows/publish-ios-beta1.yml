@@ -1,0 +1,42 @@
+name: Publish iOS 1.3.0 beta 1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-ios-beta1.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'meffdulo/OpenSchedule-iOS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify the tested artifact and publish it unchanged
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download 50670024438 -n OpenSchedule-unsigned
+          mv OpenSchedule-unsigned.ipa OpenSchedule-iOS.ipa
+          echo '2109f2391e032c533d8de5dc0acd82d7352639b0b737bc06a6e72a874a949493  OpenSchedule-iOS.ipa' | sha256sum -c
+          unzip -Z1 OpenSchedule-iOS.ipa | grep -Fx 'Payload/OpenSchedule.app/PlugIns/Timetable.appex/Timetable'
+          for qr in AltStore Download-IPA; do
+            gh api "repos/$GH_REPO/contents/docs/ios/$qr.png?ref=$GITHUB_SHA" --jq .content | base64 -d > "$qr.png"
+          done
+          cat > notes.md <<'END'
+          Тестовая сборка для iPhone с iOS 17 и новее. IPA требует подписи через AltStore Classic или SideStore.
+
+          [Скачать OpenSchedule-iOS.ipa](https://github.com/meffdulo/OpenSchedule-iOS/releases/download/ios-v1.3.0-beta.1/OpenSchedule-iOS.ipa)
+
+          Откройте QR-код на компьютере и наведите камеру iPhone. Если AltStore не открылся, сохраните IPA в «Файлы» и выберите его через My Apps → + в AltStore Classic.
+
+          **Сохраните расширение Timetable (Keep App Extensions)** для виджетов. При первой установке потребуется один слот приложения и два App ID. Группу и факультет нужно указать отдельно в настройках виджета.
+
+          ![Установка через AltStore](https://github.com/meffdulo/OpenSchedule-iOS/releases/download/ios-v1.3.0-beta.1/AltStore.png)
+
+          [Проверки и сборка](https://github.com/meffdulo/OpenSchedule-iOS/actions/runs/50670024438) · [Инструкция](https://github.com/meffdulo/OpenSchedule-iOS/blob/main/ios/README.md)
+          END
+          gh release create ios-v1.3.0-beta.1 --target ad6cebad16b756762d1fdb2245a058effd96df33 --prerelease --title "OpenSchedule для iOS 1.3.0 · Beta 1" --notes-file notes.md OpenSchedule-iOS.ipa AltStore.png Download-IPA.png
