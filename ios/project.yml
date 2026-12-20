@@ -23,6 +23,7 @@ targets:
     sources: [App, Shared, Media]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.meffdulo.OpenSchedule
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: Info.plist
       properties:
@@ -58,6 +59,15 @@ targets:
         UIAppFonts: [jetbrains_mono.ttf, fira_code.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  ParserChecks:
+    type: tool
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources: [Shared/Model.swift, Shared/Network.swift, Shared/Workbook.swift, Tests/Parser]
+    dependencies:
+      - package: SwiftSoup
+      - package: ZIPFoundation
+    scheme: {}
 schemes:
   OpenSchedule:
     build:

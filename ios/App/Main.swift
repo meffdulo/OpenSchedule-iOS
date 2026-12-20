@@ -1,5 +1,6 @@
 import SwiftUI
 import BackgroundTasks
+import AVFoundation
 
 @main struct OpenScheduleApp:App {
     @StateObject private var store = Store()
@@ -172,17 +173,29 @@ struct Pet:View {
     let number:Int
     @Environment(\.accessibilityReduceMotion) var reduce
     @State var jump = false
+    @State var sound:AVAudioPlayer?
+    @AppStorage("sounds") var sounds = false
     var body:some View {
         TimelineView(.animation(minimumInterval:0.14,paused:reduce)) { t in
             if let sheet = UIImage(named:"pet_"+pets[number].1)?.cgImage {
-                let width = number <= 6 ? sheet.width / 10 : sheet.height
-                let index = reduce ? 0 : Int(t.date.timeIntervalSince1970*6)%max(1,sheet.width/width)
-                if let frame = sheet.cropping(to:CGRect(x:index*width,y:0,width:width,height:sheet.height)) {
+                let key = pets[number].1
+                let width = number <= 6 ? 36 : key == "ash" ? 32 : key == "dino" ? sheet.width : sheet.height
+                let height = key == "ash" ? 32 : sheet.height
+                let index = reduce ? 0 : Int(t.date.timeIntervalSince1970*6)%(key == "ash" ? 4 : max(1,sheet.width/width))
+                if let frame = sheet.cropping(to:CGRect(x:index*width,y:0,width:width,height:height)) {
                     Image(decorative:frame,scale:1).interpolation(.none).resizable().scaledToFit().frame(height:48)
                         .offset(y:jump ? -14 : 0).frame(maxWidth:.infinity)
                 }
             }
         }.onTapGesture {
+            if sounds {
+                let key = pets[number].1
+                let name = key == "ash" ? "cat_softpaw_meow" : key == "demon_1" ? "lilith_reaction" : "cat_meow"
+                if let url = Bundle.main.url(forResource:name,withExtension:"mp3") {
+                    sound = try? AVAudioPlayer(contentsOf:url)
+                    sound?.play()
+                }
+            }
             withAnimation {jump = true}
             DispatchQueue.main.asyncAfter(deadline:.now()+0.2) { withAnimation {jump = false} }
         }

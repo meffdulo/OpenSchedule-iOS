@@ -4,6 +4,7 @@ import EventKit
 struct Panel:View {
     @EnvironmentObject var store:Store
     @Environment(\.dismiss) var dismiss
+    @AppStorage("sounds") var sounds = false
     @State var page:Page
     @State var draft = Settings()
     @State var command = ""
@@ -106,6 +107,7 @@ struct Panel:View {
             Picker("Питомец",selection:$store.saved.config.cat) {
                 ForEach(pets.indices,id:\.self) { n in Text(pets[n].0).tag(n) }
             }
+            Toggle("Звук питомца",isOn:$sounds)
             if store.config.cat != 0 {Pet(number:store.config.cat)}
             ForEach(Skin.allCases,id:\.self) { skin in
                 Button {store.saved.config.skin = skin} label:{

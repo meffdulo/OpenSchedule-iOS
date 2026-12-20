@@ -7,11 +7,27 @@ extension Color {
 enum Skin:String, AppEnum, Codable, CaseIterable {
     case shh = "Shhware", soft = "Softpaw", uni = "RSREU", jungle = "Jungle", aqua = "Aquatic", winter = "Winter", space = "Space", desert = "Desert", lain = "Lain", eye = "Atheism", night = "Noctiflora", light = "Noctiflora Light", kyo = "Kyouran", custom = "Custom", mac = "Macintosh ‘84"
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Тема"
-    static var caseDisplayRepresentations: [Skin:DisplayRepresentation] = Dictionary(uniqueKeysWithValues: allCases.map { ($0, DisplayRepresentation(title:"\($0.rawValue)")) })
+    static var caseDisplayRepresentations: [Skin:DisplayRepresentation] = [
+        .shh: "Shhware",
+        .soft: "Softpaw",
+        .uni: "RSREU",
+        .jungle: "Jungle",
+        .aqua: "Aquatic",
+        .winter: "Winter",
+        .space: "Space",
+        .desert: "Desert",
+        .lain: "Lain",
+        .eye: "Atheism",
+        .night: "Noctiflora",
+        .light: "Noctiflora Light",
+        .kyo: "Kyouran",
+        .custom: "Custom",
+        .mac: "Macintosh ‘84"
+    ]
     var palette:(Int,Int,Int,Int,String) {
         switch self {
         case .shh: return (0,0xFFFFFF,0xFFFFFF,0x252525,"shhware_eye_background")
-        case .soft: return (0xFFFAFD,0x51345D,0xAD5297,0xEEDAF8,"")
+        case .soft: return (0xFFFAFD,0x51345D,0xAD5297,0xEEDAF8,"softpaw_pattern")
         case .uni: return (0xFFFFFF,0x142F44,0x005A91,0xE5EDF3,"")
         case .jungle: return (0x10251B,0xE2F4CF,0xA8D982,0x294B32,"scene_jungle")
         case .aqua: return (0x102C3B,0xE1F7FF,0x76DCD5,0x20475C,"scene_aquatic")
@@ -21,7 +37,7 @@ enum Skin:String, AppEnum, Codable, CaseIterable {
         case .lain: return (0x08090B,0xF6F6F4,0xFFBEC2,0x282A2D,"backdrop_lain")
         case .eye: return (0x130F13,0xFFF3DC,0xFFD37F,0x532B24,"backdrop_atheism")
         case .night: return (0x10070F,0xFFEFF2,0xEFC1D4,0x63213B,"lily_dark")
-        case .light: return (0xFFF3F5,0x442034,0x942653,0xFAD4DE,"lily_light")
+        case .light: return (0xFFF7F0,0x391327,0x871844,0xF7CCDA,"lily_light")
         case .kyo: return (0x090909,0xFFFFFF,0xEEEEEE,0x383838,"higan_bloom")
         case .custom: return (UserDefaults.standard.integer(forKey:"paper"),0xFFFFFF,UserDefaults.standard.object(forKey:"ink") as? Int ?? 0x9DEACA,0x333333,"")
         case .mac: return (0xF1EEDD,0x22221F,0x225C96,0xDAD7C8,"")
