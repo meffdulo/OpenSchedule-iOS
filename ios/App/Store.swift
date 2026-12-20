@@ -34,6 +34,22 @@ struct Saved: Codable {
     init() {
         saved = (try? JSONDecoder().decode(Saved.self,from:UserDefaults.standard.data(forKey:"saved") ?? Data())) ?? Saved()
         visible = Cache.read(source,selected)
+        #if targetEnvironment(simulator) && DEBUG
+        if let arg = ProcessInfo.processInfo.arguments.first(where: {$0.hasPrefix("preview=")}) {
+            var demo = Saved()
+            demo.config.source.group = "Демо"
+            demo.config.skin = arg == "preview=mac" ? .mac : .shh
+            saved = demo
+            selected = Date().monday
+            var w = Week(monday:selected,parity:"Знаменатель",url:Network.base+"group")
+            for row in [("08:10–09:45","Иностранный язык","Практика","307 (1) / 316 (2)"),("09:55–11:30","Физика","Лекция","358 С"),("11:40–13:15","Информатика","Лабораторная","428")] {
+                if let (a,b) = try? Lesson.interval(row.0,selected) {
+                    w.items.append(Lesson(start:a,end:b,title:row.1,type:row.2,room:row.3))
+                }
+            }
+            visible = w
+        }
+        #endif
     }
     func select(_ d: Date) {
         selected = d.day
@@ -42,6 +58,9 @@ struct Saved: Codable {
         if visible == nil { Task { await refresh() } }
     }
     func refresh(background:Bool = false) async {
+        #if targetEnvironment(simulator) && DEBUG
+        if ProcessInfo.processInfo.arguments.contains(where: {$0.hasPrefix("preview=")}) {return}
+        #endif
         let s = source
         guard !s.group.isEmpty else {return}
         revision += 1

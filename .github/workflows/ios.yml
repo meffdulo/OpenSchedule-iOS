@@ -31,4 +31,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Simulator
-          path: ios/first-launch.png
+          path: ios/screenshots/*.png

@@ -69,8 +69,17 @@ enum Network {
             let time = try cells[0].children().array().map { try $0.text() }.joined(separator:"–")
             for (day,cell) in cells.dropFirst().enumerated() {
                 let (a,b) = try Lesson.interval(time,w.plus(day))
+                var parts = [(Lesson,String)]()
                 for part in cell.children().array() where part.tagName() == "div" {
-                    let title = part.ownText().replacingOccurrences(of:#"[,;\s]*(ауд\.|гр\.|группы?:)?\s*$"#,with:"",options:.regularExpression).trimmingCharacters(in:CharacterSet(charactersIn:" ,"))
+                    let rawTitle = part.ownText().replacingOccurrences(of:"\u{00a0}",with:" ").replacingOccurrences(of:#"[,;\s]*(ауд\.|гр\.|группы?:)?\s*$"#,with:"",options:.regularExpression).trimmingCharacters(in:CharacterSet(charactersIn:" ,"))
+                    var words = rawTitle.components(separatedBy:",").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                    var subgroup = ""
+                    if let last = words.last, last.range(of:#"^п\.г\.\s*\d+$"#,options:.regularExpression) != nil {
+                        subgroup = String(last.filter { $0.isNumber })
+                        words.removeLast()
+                    }
+                    var seen = Set<String>()
+                    let title = words.filter {seen.insert($0).inserted}.joined(separator:", ")
                     guard !title.isEmpty else { throw Problem("Пустое название пары") }
                     let type = try part.select(".schedule-lesson-type-badge").text()
                     var l = Lesson(start:a,end:b,title:title,type:lessonType(type))
@@ -82,7 +91,27 @@ enum Network {
                         l.links[name] = u.absoluteString
                     }
                     if try part.select(".badge-distance").first() != nil { l.note = "Дистанционно" }
-                    result.items.append(l)
+                    parts.append((l,subgroup))
+                }
+                while !parts.isEmpty {
+                    var merged = parts[0].0
+                    let same = parts.filter { $0.0.title == merged.title && $0.0.type == merged.type && $0.0.note == merged.note }
+                    parts.removeAll { $0.0.title == merged.title && $0.0.type == merged.type && $0.0.note == merged.note }
+                    func joined(_ key: KeyPath<Lesson,String>) -> String {
+                        var values = [String]()
+                        for p in same {
+                            let name = p.0[keyPath:key]
+                            if !name.isEmpty && !values.contains(name) { values.append(name) }
+                        }
+                        return values.map { v in
+                            let ids = same.filter { $0.0[keyPath:key] == v }.map { $0.1 }.filter { !$0.isEmpty }
+                            return values.count > 1 && !ids.isEmpty ? v+" ("+ids.joined(separator:",")+")" : v
+                        }.joined(separator:" / ")
+                    }
+                    merged.room = joined(\.room)
+                    merged.teacher = joined(\.teacher)
+                    for p in same {merged.links.merge(p.0.links) {old,_ in old}}
+                    result.items.append(merged)
                 }
             }
         }

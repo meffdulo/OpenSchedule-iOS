@@ -21,3 +21,13 @@ let custom = try Network.custom(json,"test",w,"")
 precondition(custom.on(w.plus(1)).count == 1)
 precondition((try? Network.custom(json,"another",w,"")) == nil)
 print("Timetable HTML and JSON fixtures passed")
+
+let splitRows = """
+<div><span class="schedule-lesson-type-badge">Упр.</span>Язык, Язык, п.г.&nbsp;1,<br> ауд. <a href="/schedule-frame/classroom?classroom=1">300</a></div>
+<div><span class="schedule-lesson-type-badge">Упр.</span>Язык, Язык, п.г.&nbsp;2,<br> ауд. <a href="/schedule-frame/classroom?classroom=2">301</a></div>
+"""
+let split = try SwiftSoup.parse(html.replacingOccurrences(of:"<td></td>",with:"<td>"+splitRows+"</td>"))
+let second = try Network.table(split,w,"").on(w.plus(1))
+precondition(second.count == 1 && second[0].title == "Язык" && second[0].type == "Практика")
+precondition(second[0].room == "300 (1) / 301 (2)")
+print("Subgroup merge and practice type passed")

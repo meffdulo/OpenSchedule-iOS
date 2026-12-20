@@ -81,8 +81,8 @@ func lessonType(_ raw: String) -> String {
     switch raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) {
     case "лек.", "л", "лек", "lecture": return "Лекция"
     case "лаб.", "лаб", "lab": return "Лабораторная"
-    case "пр.", "пз", "пр", "practice": return "Практика"
-    case "credit": return "Зачёт"
+    case "упр.", "пр.", "пз", "пр", "practice": return "Практика"
+    case "credit", "зач.", "зачет", "зачёт", "диф. зач.": return "Зачёт"
     default: return raw
     }
 }
