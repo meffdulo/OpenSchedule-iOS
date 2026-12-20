@@ -13,6 +13,9 @@ for dir in "$base"/assets/pets/*; do
   if test -f "$dir/idle.png"; then cp "$dir/idle.png" "Media/pet_$(basename "$dir").png"; fi
 done
 cp "$base"/feature-res/pets/*/res/raw/*.mp3 Media/
+for file in "$base"/feature-res/themes/*/res/drawable-xxhdpi/*.9.png; do
+  cp "$file" "Media/$(basename "$file" .9.png).png"
+done
 cp "$base"/feature-res/pets/softpaw/res/drawable-nodpi/cat_softpaw.png Media/pet_ash.png
 cp "$base"/feature-res/pets/dino/res/drawable-nodpi/dino_preview.png Media/pet_dino.png
 cp "$base"/feature-res/themes/softpaw/res/drawable-nodpi/softpaw_pattern.png Media/
@@ -23,6 +26,8 @@ sips -z 1024 1024 "$base/res/drawable-nodpi/launcher_original.png" --out "$icons
 echo '{"info":{"author":"xcode","version":1}}' > App/Assets.xcassets/Contents.json
 echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$icons/Contents.json"
 xcodegen generate
+swiftc -parse App/*.swift Shared/*.swift
+swiftc -parse Widget/*.swift Shared/*.swift
 swiftc Shared/Model.swift Tests/main.swift -o /tmp/schedule-tests
 /tmp/schedule-tests
 xcodebuild -project OpenSchedule.xcodeproj -scheme OpenSchedule -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet

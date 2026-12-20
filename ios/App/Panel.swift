@@ -9,6 +9,8 @@ struct Panel:View {
     @State var draft = Settings()
     @State var command = ""
     @State var output = "help · today · next · prev · refresh · tasks · settings · theme"
+    @State var consoleColor:Color?
+    @State var rain = false
     var s:Skin {store.skin}
     var body:some View {
         VStack {
@@ -25,7 +27,13 @@ struct Panel:View {
                         if store.saved.history.isEmpty { Text("Изменений пока нет") }
                         ForEach(Array(store.saved.history.enumerated()),id:\.offset) { _,line in Text(line);Divider() }
                     case .terminal:
-                        Text(output).textSelection(.enabled)
+                        if rain {
+                            TimelineView(.periodic(from:.now,by:0.18)) { _ in
+                                Text((0..<9).map { _ in String((0..<28).map { _ in "01アイウエオ".randomElement()! }) }.joined(separator:"\n"))
+                                    .font(.system(size:12,design:.monospaced)).foregroundStyle(.green)
+                            }
+                        }
+                        Text(output).textSelection(.enabled).foregroundStyle(consoleColor ?? s.fg)
                         TextField("> команда",text:$command).textInputAutocapitalization(.never).autocorrectionDisabled().onSubmit(run)
                         Button("[ Выполнить ]",action:run)
                     }
@@ -36,7 +44,35 @@ struct Panel:View {
         .onAppear {draft = store.config}
     }
     func run() {
-        switch command.lowercased() {
+        let value = command.split(separator:" ",maxSplits:1).dropFirst().first.map(String.init) ?? ""
+        switch command.lowercased().split(separator:" ").first.map(String.init) ?? "" {
+        case "exit": dismiss()
+        case "clear":output = ""
+        case "q":rain = false;output = ""
+        case "cmatrix":rain = true;output = "q — выход"
+        case "echo":output = value
+        case "whoami":output = "student"
+        case "uname":output = "Darwin · iOS "+UIDevice.current.systemVersion
+        case "fastfetch":output = UIDevice.current.model+" · "+UIDevice.current.systemVersion+"\n"+s.rawValue+" · "+store.source.group
+        case "fortune":output = ["The cat has occupied /dev/null.","There is no place like /home.","It works on my machine."].randomElement()!
+        case "ls":output = "schedule  tasks  makeups  themes"
+        case "pwd":output = "/home/student"
+        case "sudo":output = "student is not in the sudoers file."
+        case "color":consoleColor = ["green":Color.green,"white":.white,"cyan":.cyan,"pink":.pink,"amber":.orange][value]
+        case "reset":consoleColor = nil;rain = false
+        case "makeup":page = .makeup
+        case "free":page = .campus
+        case "cowsay":output = "< "+value+" >\n   \\   ^__^\n    \\  (oo)\\_______"
+        case "vim":output = ":q!"
+        case "tomorrow":store.select(Date().plus(1));dismiss()
+        case "schedule":output = Cache.read(store.source,Date())?.on(Date()).map{$0.time+" "+$0.title}.joined(separator:"\n") ?? "Нет данных"
+        case "ping":
+            output = "…"
+            Task {
+                let start = Date()
+                do { _ = try await Network.data(Network.base+"group");output = "\(Int(Date().timeIntervalSince(start)*1000)) ms" }
+                catch {output = error.localizedDescription}
+            }
         case "today":store.select(Date());dismiss()
         case "next":store.select(store.selected.plus(1));dismiss()
         case "prev":store.select(store.selected.plus(-1));dismiss()
@@ -44,7 +80,7 @@ struct Panel:View {
         case "tasks":page = .tasks
         case "settings": page = .setup
         case "theme": page = .style
-        default:output = "today · next · prev · refresh · tasks · settings · theme"
+        default:output = "schedule · today · tomorrow · next · prev · refresh · tasks · makeup · free · settings · theme · fastfetch · uname · whoami · pwd · ls · ping · echo · cowsay · fortune · vim · color · reset · cmatrix · q · clear · exit"
         }
         command = ""
     }
@@ -100,7 +136,7 @@ struct Panel:View {
             Toggle("Фон",isOn:$store.saved.config.art)
             Toggle("Центрировать пары",isOn:$store.saved.config.center)
             Picker("Оформление",selection:$store.saved.config.frame) {
-                ForEach(["Линии","Карточки","Рамки"],id:\.self) {Text($0)}
+                ForEach(["Линии","Карточки","Рамки","Орнамент"],id:\.self) {Text($0)}
             }.pickerStyle(.segmented)
             Text("Заливка карточек · \(Int(store.config.opacity*100))%")
             Slider(value:$store.saved.config.opacity,in:0...1)
@@ -124,18 +160,7 @@ struct Panel:View {
             if s == .custom { CustomColors() }
         }
     }
-    var campus:some View {
-        Group {
-            ForEach(["group","lecturer","classroom"],id:\.self) { key in
-                Link(["group":"Группы","lecturer":"Преподаватели","classroom":"Аудитории"][key]!,destination:URL(string:Network.base+key)!)
-            }
-            Link("Журнал · Оценки",destination:URL(string:"https://edu.rsreu.ru/marks")!)
-            Link("Аттестация",destination:URL(string:"https://edu.rsreu.ru/attestation")!)
-            Link("Контакты РГРТУ",destination:URL(string:"https://rsreu.ru/tel")!)
-            Text("Библиотека").bold()
-            ForEach(library.indices,id:\.self) {i in Link(library[i].0,destination:URL(string:library[i].1)!)}
-        }
-    }
+    var campus:some View { Campus() }
 }
 struct CustomColors:View {
     @AppStorage("paper") var paper = 0
@@ -189,7 +214,8 @@ struct LessonInfo:View {
     @EnvironmentObject var store:Store
     @Environment(\.dismiss) var dismiss
     let lesson:Lesson
-    @State var note = "", status = ""
+    @State var note = ""
+    @State var status = ""
     let calendar = EKEventStore()
     var body:some View {
         ScrollView {

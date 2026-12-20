@@ -78,3 +78,17 @@ struct Stripe: View {
         }.frame(height:5).accessibilityHidden(true)
     }
 }
+
+struct Ornament:View {
+    let skin:Skin
+    var body:some View {
+        let names:[Skin:String] = [.lain:"widget_wired",.eye:"widget_eye",.kyo:"ky_fine_filament",.night:"widget_lilies",.light:"widget_lilies_light"]
+        if let name = names[skin], let original = UIImage(named:name)?.cgImage,
+           let image = original.cropping(to:CGRect(x:1,y:1,width:original.width-2,height:original.height-2)) {
+            let x = min(22,CGFloat(image.width)/6-1)
+            let y = min(22,CGFloat(image.height)/6-1)
+            Image(decorative:image,scale:3).resizable(capInsets:EdgeInsets(top:y,leading:x,bottom:y,trailing:x))
+                .allowsHitTesting(false)
+        }
+    }
+}

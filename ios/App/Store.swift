@@ -24,7 +24,8 @@ struct Saved: Codable {
     }
     @Published var selected = Date().day
     @Published var visible:Week?
-    @Published var message = "", reminderStatus = ""
+    @Published var message = ""
+    @Published var reminderStatus = ""
     @Published var busy = false
     private var revision = 0
     var config: Settings { saved.config }

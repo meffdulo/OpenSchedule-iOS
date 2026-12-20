@@ -166,6 +166,7 @@ struct LessonRow:View {
             .frame(maxWidth:.infinity,alignment:config.center ? .center : .leading).padding(10)
             .background(s.panel.opacity(l.active(now) ? 0.9 : config.frame == "Линии" ? 0 : config.opacity))
             .overlay(Rectangle().stroke(s.fg.opacity(config.frame == "Рамки" || s == .mac ? 0.6 : 0)))
+            .overlay {if config.frame == "Орнамент" {Ornament(skin:s)}}
             .opacity(ended ? 0.55 : 1)
     }
 }

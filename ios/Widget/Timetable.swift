@@ -85,7 +85,7 @@ struct ScheduleFace:View {
             }
             if full && entry.today.count > rows.count { Text("Ещё \(entry.today.count-rows.count) в приложении").font(.caption2) }
             Spacer(minLength:0)
-        }.foregroundStyle(s.fg).containerBackground(for:.widget) {Paper(skin:s,art:entry.art)}
+        }.foregroundStyle(s.fg).containerBackground(for:.widget) {Paper(skin:s,art:entry.art).overlay { Ornament(skin:s) }}
     }
 }
 @main struct Timetable:Widget {

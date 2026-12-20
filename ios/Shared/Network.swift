@@ -70,7 +70,7 @@ enum Network {
             for (day,cell) in cells.dropFirst().enumerated() {
                 let (a,b) = try Lesson.interval(time,w.plus(day))
                 for part in cell.children().array() where part.tagName() == "div" {
-                    let title = try part.ownText().replacingOccurrences(of:#"[,;\s]*(ауд\.|гр\.|группы?:)?\s*$"#,with:"",options:.regularExpression).trimmingCharacters(in:CharacterSet(charactersIn:" ,"))
+                    let title = part.ownText().replacingOccurrences(of:#"[,;\s]*(ауд\.|гр\.|группы?:)?\s*$"#,with:"",options:.regularExpression).trimmingCharacters(in:CharacterSet(charactersIn:" ,"))
                     guard !title.isEmpty else { throw Problem("Пустое название пары") }
                     let type = try part.select(".schedule-lesson-type-badge").text()
                     var l = Lesson(start:a,end:b,title:title,type:lessonType(type))
