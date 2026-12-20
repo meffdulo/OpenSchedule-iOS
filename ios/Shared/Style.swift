@@ -48,7 +48,14 @@ enum Skin:String, AppEnum, Codable, CaseIterable {
     var accent:Color { Color(rgb:palette.2) }
     var panel:Color { Color(rgb:palette.3) }
     var pale:Bool { [.mac,.light,.uni,.soft].contains(self) }
-    func font(_ n:CGFloat) -> Font { self == .uni ? .system(size:n) : .custom(self == .mac ? "FiraCode-Regular" : "JetBrainsMono-Regular",size:n) }
+    func font(_ n:CGFloat) -> Font {
+        switch UserDefaults.standard.string(forKey:"typeface") {
+        case "Системный": return .system(size:n)
+        case "JetBrains Mono": return .custom("JetBrainsMono-Regular",size:n)
+        case "Fira Code": return .custom("FiraCode-Regular",size:n)
+        default:return self == .uni ? .system(size:n) : .custom(self == .mac ? "FiraCode-Regular" : "JetBrainsMono-Regular",size:n)
+        }
+    }
     func tint(_ lesson:Lesson) -> Color {
         switch lesson.type {
         case "Лекция": return Color(rgb:pale ? 0x216853 : 0xBDE6D7)
@@ -58,12 +65,19 @@ enum Skin:String, AppEnum, Codable, CaseIterable {
         }
     }
 }
+func personalURL(_ isPet:Bool) -> URL {
+    FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent(isPet ? "companion.png" : "wall.png")
+}
 struct Paper:View {
     let skin:Skin
     var art = true
+    var artwork:UIImage? {
+        if skin == .custom {return UIImage(contentsOfFile:personalURL(false).path)}
+        return skin.palette.4.isEmpty ? nil : UIImage(named:skin.palette.4)
+    }
     var body:some View {
         skin.bg.overlay {
-            if art && !skin.palette.4.isEmpty, let img = UIImage(named:skin.palette.4) {
+            if art, let img = artwork {
                 GeometryReader { g in
                     Image(uiImage:img).resizable().scaledToFill().frame(width:g.size.width,height:g.size.height).clipped().opacity(0.35)
                 }

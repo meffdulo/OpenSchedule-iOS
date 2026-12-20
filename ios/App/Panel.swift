@@ -171,6 +171,7 @@ struct Panel:View {
             Picker("Питомец",selection:$store.saved.config.cat) {
                 ForEach(pets.indices,id:\.self) { n in Text(pets[n].0).tag(n) }
             }
+            Personalize()
             Toggle("Звук питомца",isOn:$sounds)
             if store.config.cat != 0 {Pet(number:store.config.cat)}
             ForEach(Skin.allCases,id:\.self) { skin in

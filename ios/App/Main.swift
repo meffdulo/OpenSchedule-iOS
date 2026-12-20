@@ -176,7 +176,11 @@ struct Pet:View {
     @State var jump = false
     @State var sound:AVAudioPlayer?
     @AppStorage("sounds") var sounds = false
+    @AppStorage("myPet") var custom = false
     var body:some View {
+        if custom, let pic = UIImage(contentsOfFile:personalURL(true).path) {
+            Image(uiImage:pic).resizable().scaledToFit().frame(height:54).frame(maxWidth:.infinity)
+        } else {
         TimelineView(.animation(minimumInterval:0.14,paused:reduce)) { t in
             if let sheet = UIImage(named:"pet_"+pets[number].1)?.cgImage {
                 let key = pets[number].1
@@ -199,6 +203,7 @@ struct Pet:View {
             }
             withAnimation {jump = true}
             DispatchQueue.main.asyncAfter(deadline:.now()+0.2) { withAnimation {jump = false} }
+        }
         }
     }
 }
