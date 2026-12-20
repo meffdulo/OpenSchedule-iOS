@@ -1,0 +1,7 @@
+Media/
+*.xcodeproj/
+Payload/
+*.ipa
+build/
+Info.plist
+WidgetInfo.plist

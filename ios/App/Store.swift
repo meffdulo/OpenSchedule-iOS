@@ -1,0 +1,132 @@
+import SwiftUI
+import UserNotifications
+import WidgetKit
+import BackgroundTasks
+
+struct Settings: Codable {
+    var source = Source()
+    var skin = Skin.shh
+    var teachers = true, art = true, center = false, changes = false
+    var lead = 0, tasks = 0, makeups = 0, cat = 1
+    var opacity = 0.25
+    var frame = "Линии"
+}
+struct Saved: Codable {
+    var config = Settings()
+    var entries:[EntryItem] = []
+    var notes:[String:String] = [:]
+    var history:[String] = []
+    var contacts:[String:String] = [:]
+}
+@MainActor final class Store:ObservableObject {
+    @Published var saved:Saved {
+        didSet { if let bytes = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(bytes,forKey:"saved") } }
+    }
+    @Published var selected = Date().day
+    @Published var visible:Week?
+    @Published var message = "", reminderStatus = ""
+    @Published var busy = false
+    private var revision = 0
+    var config: Settings { saved.config }
+    var skin:Skin { config.skin }
+    var source:Source { config.source }
+    init() {
+        saved = (try? JSONDecoder().decode(Saved.self,from:UserDefaults.standard.data(forKey:"saved") ?? Data())) ?? Saved()
+        visible = Cache.read(source,selected)
+    }
+    func select(_ d: Date) {
+        selected = d.day
+        visible = Cache.read(source,d)
+        message = ""
+        if visible == nil { Task { await refresh() } }
+    }
+    func refresh(background:Bool = false) async {
+        let s = source
+        guard !s.group.isEmpty else {return}
+        revision += 1
+        let token = revision
+        busy = true
+        message = ""
+        defer { if token == revision { busy = false } }
+        let now = Date().monday
+        let first = background ? now : selected.monday
+        var targets = [first]
+        if first != now { targets.append(now) }
+        if !targets.contains(now.plus(7)) { targets.append(now.plus(7)) }
+        for d in targets {
+            do {
+                let w = try await Network.load(s,d)
+                guard token == revision, s == source, !Task.isCancelled else {return}
+                if let old = Cache.read(s,d), old.items != w.items {
+                    let added = w.items.filter { !old.items.contains($0) }
+                    let removed = old.items.filter { !w.items.contains($0) }
+                    let diff = (removed.map { "− "+$0.start.fmt("dd.MM HH:mm")+" "+$0.title+" "+$0.room } + added.map { "+ "+$0.start.fmt("dd.MM HH:mm")+" "+$0.title+" "+$0.room }).joined(separator:"\n")
+                    if !diff.isEmpty {
+                        saved.history.insert(Date().fmt("dd.MM HH:mm")+" · "+s.group+"\n"+diff,at:0)
+                        saved.history = Array(saved.history.prefix(80))
+                        if config.changes && d >= now {
+                            let content = UNMutableNotificationContent()
+                            content.title = "Расписание изменилось · "+s.group
+                            content.body = String(diff.prefix(300))
+                            content.sound = .default
+                            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:UUID().uuidString,content:content,trigger:nil))
+                        }
+                    }
+                }
+                Cache.save(w,s)
+                if d == selected.monday { visible = w }
+            } catch {
+                if d == selected.monday && token == revision { message = error.localizedDescription + (visible == nil ? "" : " · показан кэш") }
+            }
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        await reminders()
+    }
+    func reminders(request:Bool = false) async {
+        let center = UNUserNotificationCenter.current()
+        if request {
+            do {
+                guard try await center.requestAuthorization(options:[.alert,.sound,.badge]) else { reminderStatus = "Разрешите уведомления в Настройках iPhone";return }
+            } catch { reminderStatus = error.localizedDescription;return }
+        }
+        let permission = await center.notificationSettings().authorizationStatus
+        guard [.authorized,.provisional,.ephemeral].contains(permission) else {
+            reminderStatus = permission == .denied ? "Уведомления отключены в iOS" : ""
+            return
+        }
+        let now = Date()
+        var queue:[(Date,String,String)] = []
+        if config.lead > 0 {
+            for d in [now,now.plus(7)] {
+                for l in Cache.read(source,d)?.items ?? [] {
+                    queue.append((l.start.addingTimeInterval(-Double(config.lead*60)),l.title,l.time+" · "+l.details))
+                }
+            }
+        }
+        for e in saved.entries where !e.done {
+            let lead = e.kind == "Задачи" ? config.tasks : config.makeups
+            if lead > 0 { queue.append((e.date.addingTimeInterval(-Double(lead*60)),e.title,e.kind+" · "+e.date.fmt("dd.MM HH:mm"))) }
+        }
+        let items = queue.filter{$0.0 > now}.sorted{$0.0 < $1.0}.prefix(60)
+        let old = await center.pendingNotificationRequests()
+        center.removePendingNotificationRequests(withIdentifiers:old.map(\.identifier).filter{$0.hasPrefix("schedule.")})
+        do {
+            for (index,item) in items.enumerated() {
+                let notice = UNMutableNotificationContent()
+                notice.title = item.1
+                notice.body = item.2
+                notice.sound = .default
+                let parts = moscow.dateComponents([.timeZone,.year,.month,.day,.hour,.minute,.second],from:item.0)
+                let trigger = UNCalendarNotificationTrigger(dateMatching:parts,repeats:false)
+                try await center.add(UNNotificationRequest(identifier:"schedule.\(index)",content:notice,trigger:trigger))
+            }
+            reminderStatus = "Запланировано напоминаний: \(items.count)"
+        } catch { reminderStatus = error.localizedDescription }
+    }
+    static let job = "org.meffdulo.OpenSchedule.refresh"
+    func plan() {
+        let req = BGAppRefreshTaskRequest(identifier:Self.job)
+        req.earliestBeginDate = Date().addingTimeInterval(3600)
+        try? BGTaskScheduler.shared.submit(req)
+    }
+}

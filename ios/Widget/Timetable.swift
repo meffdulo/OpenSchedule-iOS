@@ -1,0 +1,97 @@
+import SwiftUI
+import WidgetKit
+import AppIntents
+
+struct Options: WidgetConfigurationIntent {
+    static var title:LocalizedStringResource = "Расписание"
+    static var description = IntentDescription("Настройте группу независимо от приложения. Для Политеха укажите 0 в поле факультета.")
+    @Parameter(title:"Группа") var group:String?
+    @Parameter(title:"Факультет РГРТУ (ФРТ 1, ФЭ 2, ФАИТУ 3, ФВТ 4, ИЭФ 5, ОА 10, ИДО 11)",default:2) var faculty:Int
+    @Parameter(title:"Тема",default:Skin.shh) var theme:Skin
+    @Parameter(title:"Свой URL JSON с {group} и {week}") var template:String?
+    @Parameter(title:"Показывать фон",default:true) var art:Bool
+}
+struct Snapshot: TimelineEntry {
+    var date:Date
+    var theme:Skin
+    var group:String
+    var today:[Lesson]
+    var status = ""
+    var art = true
+}
+struct Provider: AppIntentTimelineProvider {
+    func placeholder(in context:Context) -> Snapshot {
+        let d = Date()
+        return Snapshot(date:d,theme:.shh,group:"Пример",today:[Lesson(start:d.addingTimeInterval(-900),end:d.addingTimeInterval(3600),title:"Физика",type:"Лекция",room:"358")])
+    }
+    func snapshot(for configuration:Options,in context:Context) async -> Snapshot {
+        if context.isPreview { return placeholder(in:context) }
+        return await timeline(for:configuration,in:context).entries[0]
+    }
+    func timeline(for c:Options,in context:Context) async -> Timeline<Snapshot> {
+        let d = Date(), group = (c.group ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
+        let url = c.template ?? ""
+        let source = Source(kind: !url.isEmpty ? "JSON" : c.faculty == 0 ? "Политех" : "РГРТУ",group:group,faculty:c.faculty,template:url)
+        var week = Cache.read(source,d)
+        var status = ""
+        if group.isEmpty { status = "Зажмите виджет → Изменить виджет → Группа" }
+        else if week == nil || d.timeIntervalSince(week!.fetched) > 900 {
+            do {
+                let latest = try await Network.load(source,d)
+                Cache.save(latest,source)
+                week = latest
+            } catch { status = week == nil ? "Нет данных · проверьте группу и сеть" : "Кэш " + (week?.fetched.fmt("HH:mm") ?? "") }
+        }
+        let rows = week?.on(d) ?? []
+        let dates = Set(rows.flatMap {[$0.start,$0.end]}.filter {$0 > d} + [d])
+        let entries = dates.sorted().map { Snapshot(date:$0,theme:c.theme,group:group,today:rows,status:status,art:c.art) }
+        return Timeline(entries:entries,policy:.after(min(d.day.plus(1),d.addingTimeInterval(1800))))
+    }
+}
+struct ScheduleFace:View {
+    @Environment(\.widgetFamily) var family
+    let entry:Snapshot
+    var body:some View {
+        let s = entry.theme
+        let full = family == .systemLarge
+        let small = family == .systemSmall
+        let upcoming = entry.today.filter {$0.end > entry.date}
+        let rows = full ? Array(entry.today.prefix(6)) : Array(upcoming.prefix(small ? 1 : 2))
+        VStack(alignment:.leading,spacing:4) {
+            if s == .mac { Stripe() }
+            HStack {
+                Text(entry.date.fmt("EE, d MMM")).bold()
+                Spacer()
+                Text(entry.group).foregroundStyle(s.accent)
+            }.font(s.font(12)).lineLimit(1)
+            if !entry.status.isEmpty { Text(entry.status).font(s.font(11)) }
+            if rows.isEmpty && entry.status.isEmpty { Text(entry.today.isEmpty ? "Сегодня пар нет" : "Пары закончились").font(s.font(14)) }
+            ForEach(Array(rows.enumerated()),id:\.offset) { _, l in
+                let current = l.active(entry.date)
+                VStack(alignment:.leading,spacing:1) {
+                    HStack {
+                        Text(l.time).foregroundStyle(s.tint(l))
+                        if !small { Text(l.room).lineLimit(1) }
+                        Spacer(minLength:0)
+                        if !small && (current || l.id == upcoming.first?.id) {
+                            Text(current ? "до конца" : "через")
+                            Text(current ? l.end : l.start,style:.timer).monospacedDigit().frame(width:65)
+                        }
+                    }.font(s.font(11))
+                    Text(l.title).font(s.font(13)).bold().lineLimit(small ? 3 : 1).strikethrough(l.end <= entry.date)
+                    if small { Text(l.room).font(s.font(12)).lineLimit(1) }
+                    if current { ProgressView(timerInterval:l.start...l.end,countsDown:false).labelsHidden().tint(s.accent) }
+                }.padding(3).background(current ? s.panel : .clear)
+            }
+            if full && entry.today.count > rows.count { Text("Ещё \(entry.today.count-rows.count) в приложении").font(.caption2) }
+            Spacer(minLength:0)
+        }.foregroundStyle(s.fg).containerBackground(for:.widget) {Paper(skin:s,art:entry.art)}
+    }
+}
+@main struct Timetable:Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind:"timetable", intent:Options.self, provider:Provider()) { entry in
+            ScheduleFace(entry:entry)
+        }.configurationDisplayName("OpenSchedule").description("Ближайшие пары или расписание на день").supportedFamilies([.systemSmall,.systemMedium,.systemLarge])
+    }
+}
