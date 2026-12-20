@@ -1,0 +1,28 @@
+name: iOS
+on:
+  workflow_dispatch:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Xcode
+        run: xcodebuild -version
+      - name: Build and test
+        if: hashFiles('ios/project.yml') != ''
+        run: |
+          brew install xcodegen
+          cd ios
+          bash build.sh
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('ios/OpenSchedule-unsigned.ipa') != ''
+        with:
+          name: OpenSchedule-unsigned
+          path: ios/OpenSchedule-unsigned.ipa
