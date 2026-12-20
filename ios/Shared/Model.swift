@@ -86,3 +86,13 @@ func lessonType(_ raw: String) -> String {
     default: return raw
     }
 }
+
+enum DayState:Equatable {
+    case unavailable, empty, finished, lessons
+    static func state(_ week:Week?,_ at:Date) -> DayState {
+        guard let week, week.monday == at.monday else {return .unavailable}
+        let list = week.on(at)
+        if list.isEmpty {return .empty}
+        return list.contains{$0.end > at} ? .lessons : .finished
+    }
+}

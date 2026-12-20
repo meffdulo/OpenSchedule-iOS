@@ -1,5 +1,6 @@
 import SwiftUI
 import EventKit
+import UserNotifications
 
 struct Panel:View {
     @EnvironmentObject var store:Store
@@ -23,6 +24,16 @@ struct Panel:View {
                     case .style: style
                     case .tasks,.makeup: Organizer(kind:page.rawValue)
                     case .campus: campus
+                    case .dino: Runner()
+                    case .help:
+                        Text("Как поставить виджет?").bold()
+                        Text("Сохраните расширение Timetable при установке. Добавьте OpenSchedule через меню виджетов и отдельно укажите группу и факультет. Для ФЭ выберите 2.")
+                        Text("Как увидеть изменения?").bold()
+                        Text("Потяните расписание вниз для обновления. История сохраняется на телефоне. Частоту фоновых обновлений выбирает iOS.")
+                        Text("Как добавить задачу?").bold()
+                        Text("Нажмите на пару для создания задачи, заметки или события календаря. Для изменения срока откройте «Задачи».")
+                        Text("Как отключить тему?").bold()
+                        Text("Нажмите § или ⌘ и выберите Shhware. Оформление виджета меняется в его параметрах.")
                     case .history:
                         if store.saved.history.isEmpty { Text("Изменений пока нет") }
                         ForEach(Array(store.saved.history.enumerated()),id:\.offset) { _,line in Text(line);Divider() }
@@ -115,6 +126,23 @@ struct Panel:View {
             lead("Задачи",$draft.tasks)
             lead("Отработки",$draft.makeups)
             Toggle("Изменения расписания",isOn:$draft.changes)
+            Button("[ Пробное уведомление ]") {
+                Task {
+                    do {
+                        let center = UNUserNotificationCenter.current()
+                        guard try await center.requestAuthorization(options:[.alert,.sound]) else {
+                            store.reminderStatus = "Разрешите уведомления в Настройках iPhone"
+                            return
+                        }
+                        let content = UNMutableNotificationContent()
+                        content.title = "OpenSchedule"
+                        content.body = "Проверка напоминаний"
+                        content.sound = .default
+                        try await center.add(UNNotificationRequest(identifier:"test",content:content,trigger:UNTimeIntervalNotificationTrigger(timeInterval:10,repeats:false)))
+                        store.reminderStatus = "Сверните приложение. Проверка через 10 секунд."
+                    } catch { store.reminderStatus = error.localizedDescription }
+                }
+            }
             Text(store.reminderStatus).font(s.font(12))
             Button {
                 draft.source.group = draft.source.group.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -229,6 +257,7 @@ struct LessonInfo:View {
                 }
                 TextField("Материалы и заметки",text:$note,axis:.vertical).padding(10).border(.secondary)
                     .onChange(of:note) { _,n in store.saved.notes[lesson.id] = n }
+                Materials(lesson:lesson)
                 Button("[ Добавить в календарь ]") {Task {await export()}}
                 ForEach(["Задачи","Отработки"],id:\.self) { kind in
                     Button("[ + "+kind+" ]") {

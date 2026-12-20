@@ -22,7 +22,7 @@ import AVFoundation
     }
 }
 enum Page:String,CaseIterable,Identifiable {
-    case setup = "Настройки", tasks = "Задачи", makeup = "Отработки", campus = "Университет", history = "Изменения", style = "Оформление", terminal = "Терминал"
+    case setup = "Настройки", tasks = "Задачи", makeup = "Отработки", campus = "Университет", history = "Изменения", style = "Оформление", terminal = "Терминал", dino = "Dino", help = "Вопросы и ответы"
     var id:String { rawValue }
 }
 struct Home: View {

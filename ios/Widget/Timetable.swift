@@ -18,6 +18,7 @@ struct Snapshot: TimelineEntry {
     var today:[Lesson]
     var status = ""
     var art = true
+    var state:DayState = .lessons
 }
 struct Provider: AppIntentTimelineProvider {
     func placeholder(in context:Context) -> Snapshot {
@@ -42,9 +43,12 @@ struct Provider: AppIntentTimelineProvider {
                 week = latest
             } catch { status = week == nil ? "Нет данных · проверьте группу и сеть" : "Кэш " + (week?.fetched.fmt("HH:mm") ?? "") }
         }
-        let rows = week?.on(d) ?? []
-        let dates = Set(rows.flatMap {[$0.start,$0.end]}.filter {$0 > d} + [d])
-        let entries = dates.sorted().map { Snapshot(date:$0,theme:c.theme,group:group,today:rows,status:status,art:c.art) }
+        let rows = week?.items ?? []
+        var dates = Set(rows.flatMap {[$0.start,$0.end]}.filter {$0 > d && $0 < d.day.plus(3)} + [d])
+        for n in 1...2 where d.plus(n).monday == d.monday {dates.insert(d.day.plus(n))}
+        let entries = dates.sorted().map { t in
+            Snapshot(date:t,theme:c.theme,group:group,today:week?.on(t) ?? [],status:status,art:c.art,state:DayState.state(week,t))
+        }
         return Timeline(entries:entries,policy:.after(min(d.day.plus(1),d.addingTimeInterval(1800))))
     }
 }
@@ -65,7 +69,7 @@ struct ScheduleFace:View {
                 Text(entry.group).foregroundStyle(s.accent)
             }.font(s.font(12)).lineLimit(1)
             if !entry.status.isEmpty { Text(entry.status).font(s.font(11)) }
-            if rows.isEmpty && entry.status.isEmpty { Text(entry.today.isEmpty ? "Сегодня пар нет" : "Пары закончились").font(s.font(14)) }
+            if rows.isEmpty && entry.state != .unavailable { Text(entry.state == .empty ? "Сегодня пар нет" : "Пары закончились").font(s.font(14)) }
             ForEach(Array(rows.enumerated()),id:\.offset) { _, l in
                 let current = l.active(entry.date)
                 VStack(alignment:.leading,spacing:1) {
@@ -79,7 +83,7 @@ struct ScheduleFace:View {
                         }
                     }.font(s.font(11))
                     Text(l.title).font(s.font(13)).bold().lineLimit(small ? 3 : 1).strikethrough(l.end <= entry.date)
-                    if small { Text(l.room).font(s.font(12)).lineLimit(1) }
+                    if small { Text(l.room).font(s.font(12)).lineLimit(1); Text(current ? l.end : l.start,style:.timer).font(s.font(12)) }
                     if current { ProgressView(timerInterval:l.start...l.end,countsDown:false).labelsHidden().tint(s.accent) }
                 }.padding(3).background(current ? s.panel : .clear)
             }
