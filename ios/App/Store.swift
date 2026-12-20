@@ -28,6 +28,7 @@ struct Saved: Codable {
     @Published var reminderStatus = ""
     @Published var busy = false
     private var revision = 0
+    private var reminderRevision = 0
     var config: Settings { saved.config }
     var skin:Skin { config.skin }
     var source:Source { config.source }
@@ -114,6 +115,8 @@ struct Saved: Codable {
             reminderStatus = permission == .denied ? "Уведомления отключены в iOS" : ""
             return
         }
+        reminderRevision += 1
+        let token = reminderRevision
         let now = Date()
         var queue:[(Date,String,String)] = []
         if config.lead > 0 {
@@ -129,9 +132,11 @@ struct Saved: Codable {
         }
         let items = queue.filter{$0.0 > now}.sorted{$0.0 < $1.0}.prefix(60)
         let old = await center.pendingNotificationRequests()
+        guard token == reminderRevision else {return}
         center.removePendingNotificationRequests(withIdentifiers:old.map(\.identifier).filter{$0.hasPrefix("schedule.")})
         do {
             for (index,item) in items.enumerated() {
+                guard token == reminderRevision else {return}
                 let notice = UNMutableNotificationContent()
                 notice.title = item.1
                 notice.body = item.2

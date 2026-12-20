@@ -32,6 +32,7 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [org.meffdulo.OpenSchedule.refresh]
         NSCalendarsWriteOnlyAccessUsageDescription: Добавление выбранных пар в календарь.

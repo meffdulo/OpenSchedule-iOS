@@ -2,6 +2,27 @@ import SwiftUI
 import WidgetKit
 import AppIntents
 
+struct ShiftDay:AppIntent {
+    static var title:LocalizedStringResource = "Переключить день"
+    static var isDiscoverable:Bool = false
+    @Parameter(title:"Группа") var group:String
+    @Parameter(title:"Шаг") var step:Int
+    init() {}
+    init(_ group:String,_ step:Int) {self.group = group;self.step = step}
+    static func offset(_ group:String) -> Int {
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey:"base."+group) == Date().key else {return 0}
+        return defaults.integer(forKey:"offset."+group)
+    }
+    func perform() async throws -> some IntentResult {
+        let defaults = UserDefaults.standard
+        let n = step == 0 ? 0 : max(-14,min(14,Self.offset(group)+step))
+        defaults.set(Date().key,forKey:"base."+group)
+        defaults.set(n,forKey:"offset."+group)
+        WidgetCenter.shared.reloadTimelines(ofKind:"timetable")
+        return .result()
+    }
+}
 struct Options: WidgetConfigurationIntent {
     static var title:LocalizedStringResource = "Расписание"
     static var description = IntentDescription("Настройте группу независимо от приложения. Для Политеха укажите 0 в поле факультета.")
@@ -19,6 +40,7 @@ struct Snapshot: TimelineEntry {
     var status = ""
     var art = true
     var state:DayState = .lessons
+    var offset = 0
 }
 struct Provider: AppIntentTimelineProvider {
     func placeholder(in context:Context) -> Snapshot {
@@ -33,15 +55,21 @@ struct Provider: AppIntentTimelineProvider {
         let d = Date(), group = (c.group ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
         let url = c.template ?? ""
         let source = Source(kind: !url.isEmpty ? "JSON" : c.faculty == 0 ? "Политех" : "РГРТУ",group:group,faculty:c.faculty,template:url)
-        var week = Cache.read(source,d)
+        let offset = context.family == .systemLarge ? ShiftDay.offset(group) : 0
+        let lookup = d.plus(offset)
+        var week = Cache.read(source,lookup)
         var status = ""
         if group.isEmpty { status = "Зажмите виджет → Изменить виджет → Группа" }
         else if week == nil || d.timeIntervalSince(week!.fetched) > 900 {
             do {
-                let latest = try await Network.load(source,d)
+                let latest = try await Network.load(source,lookup)
                 Cache.save(latest,source)
                 week = latest
             } catch { status = week == nil ? "Нет данных · проверьте группу и сеть" : "Кэш " + (week?.fetched.fmt("HH:mm") ?? "") }
+        }
+        if offset != 0 {
+            let item = Snapshot(date:d,theme:c.theme,group:group,today:week?.on(lookup) ?? [],status:status,art:c.art,state:DayState.state(week,lookup),offset:offset)
+            return Timeline(entries:[item],policy:.after(min(d.day.plus(1),d.addingTimeInterval(1800))))
         }
         let rows = week?.items ?? []
         var dates = Set(rows.flatMap {[$0.start,$0.end]}.filter {$0 > d && $0 < d.day.plus(3)} + [d])
@@ -64,12 +92,17 @@ struct ScheduleFace:View {
         VStack(alignment:.leading,spacing:4) {
             if s == .mac { Stripe() }
             HStack {
-                Text(entry.date.fmt("EE, d MMM")).bold()
+                if full && !entry.group.isEmpty {
+                    Button(intent:ShiftDay(entry.group,-1)) {Text("[‹]").padding(3)}.buttonStyle(.plain)
+                    Button(intent:ShiftDay(entry.group,0)) {Text("Сегодня").padding(3)}.buttonStyle(.plain)
+                    Button(intent:ShiftDay(entry.group,1)) {Text("[›]").padding(3)}.buttonStyle(.plain)
+                }
+                Text(entry.date.plus(entry.offset).fmt("EE, d MMM")).bold()
                 Spacer()
                 Text(entry.group).foregroundStyle(s.accent)
             }.font(s.font(12)).lineLimit(1)
             if !entry.status.isEmpty { Text(entry.status).font(s.font(11)) }
-            if rows.isEmpty && entry.state != .unavailable { Text(entry.state == .empty ? "Сегодня пар нет" : "Пары закончились").font(s.font(14)) }
+            if rows.isEmpty && entry.state != .unavailable { Text(entry.state == .empty ? "Пар нет" : "Пары закончились").font(s.font(14)) }
             ForEach(Array(rows.enumerated()),id:\.offset) { _, l in
                 let current = l.active(entry.date)
                 VStack(alignment:.leading,spacing:1) {
@@ -77,7 +110,7 @@ struct ScheduleFace:View {
                         Text(l.time).foregroundStyle(s.tint(l))
                         if !small { Text(l.room).lineLimit(1) }
                         Spacer(minLength:0)
-                        if !small && (current || l.id == upcoming.first?.id) {
+                        if !small && entry.offset == 0 && (current || l.id == upcoming.first?.id) {
                             Text(current ? "до конца" : "через")
                             Text(current ? l.end : l.start,style:.timer).monospacedDigit().frame(width:65)
                         }
