@@ -52,10 +52,16 @@ struct Provider: AppIntentTimelineProvider {
         return await timeline(for:configuration,in:context).entries[0]
     }
     func timeline(for c:Options,in context:Context) async -> Timeline<Snapshot> {
-        let d = Date(), group = (c.group ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
+        let group = (c.group ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
         let url = c.template ?? ""
         let source = Source(kind: !url.isEmpty ? "JSON" : c.faculty == 0 ? "Политех" : "РГРТУ",group:group,faculty:c.faculty,template:url)
         let offset = context.family == .systemLarge ? ShiftDay.offset(group) : 0
+        return await makeTimetable(source:source,theme:c.theme,art:c.art,offset:offset)
+    }
+}
+
+private func makeTimetable(source:Source,theme:Skin,art:Bool,offset:Int = 0) async -> Timeline<Snapshot> {
+        let d = Date(), group = source.group
         let lookup = d.plus(offset)
         var week = Cache.read(source,lookup)
         var status = ""
@@ -68,17 +74,16 @@ struct Provider: AppIntentTimelineProvider {
             } catch { status = week == nil ? "Нет данных · проверьте группу и сеть" : "Кэш " + (week?.fetched.fmt("HH:mm") ?? "") }
         }
         if offset != 0 {
-            let item = Snapshot(date:d,theme:c.theme,group:group,today:week?.on(lookup) ?? [],status:status,art:c.art,state:DayState.state(week,lookup),offset:offset)
+            let item = Snapshot(date:d,theme:theme,group:group,today:week?.on(lookup) ?? [],status:status,art:art,state:DayState.state(week,lookup),offset:offset)
             return Timeline(entries:[item],policy:.after(min(d.day.plus(1),d.addingTimeInterval(1800))))
         }
         let rows = week?.items ?? []
         var dates = Set(rows.flatMap {[$0.start,$0.end]}.filter {$0 > d && $0 < d.day.plus(3)} + [d])
         for n in 1...2 where d.plus(n).monday == d.monday {dates.insert(d.day.plus(n))}
         let entries = dates.sorted().map { t in
-            Snapshot(date:t,theme:c.theme,group:group,today:week?.on(t) ?? [],status:status,art:c.art,state:DayState.state(week,t))
+            Snapshot(date:t,theme:theme,group:group,today:week?.on(t) ?? [],status:status,art:art,state:DayState.state(week,t))
         }
         return Timeline(entries:entries,policy:.after(min(d.day.plus(1),d.addingTimeInterval(1800))))
-    }
 }
 struct ScheduleFace:View {
     @Environment(\.widgetFamily) var family
@@ -118,17 +123,54 @@ struct ScheduleFace:View {
                     Text(l.title).font(s.font(13)).bold().lineLimit(small ? 3 : 1).strikethrough(l.end <= entry.date)
                     if small { Text(l.room).font(s.font(12)).lineLimit(1); Text(current ? l.end : l.start,style:.timer).font(s.font(12)) }
                     if current { ProgressView(timerInterval:l.start...l.end,countsDown:false).labelsHidden().tint(s.accent) }
-                }.padding(3).background(current ? s.panel : .clear)
+                }.padding(3).background {
+                    if s == .glass { GlassSurface(opacity:0.25,highlighted:current) }
+                    else { current ? s.panel : Color.clear }
+                }
             }
             if full && entry.today.count > rows.count { Text("Ещё \(entry.today.count-rows.count) в приложении").font(.caption2) }
             Spacer(minLength:0)
         }.foregroundStyle(s.fg).containerBackground(for:.widget) {Paper(skin:s,art:entry.art).overlay { Ornament(skin:s) }}
     }
 }
-@main struct Timetable:Widget {
+struct Timetable:Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind:"timetable", intent:Options.self, provider:Provider()) { entry in
             ScheduleFace(entry:entry)
         }.configurationDisplayName("OpenSchedule").description("Ближайшие пары или расписание на день").supportedFamilies([.systemSmall,.systemMedium,.systemLarge])
+    }
+}
+
+// A simple widget registration that does not require the App Intents configuration UI.
+private struct QuickProvider: TimelineProvider {
+    let source = Source(group:"620",faculty:2)
+    func placeholder(in context:Context) -> Snapshot {
+        let now = Date()
+        return Snapshot(date:now,theme:.glass,group:source.group,
+                        today:[Lesson(start:now,end:now.addingTimeInterval(5400),title:"Физика",type:"Лекция",room:"358")])
+    }
+    func getSnapshot(in context:Context,completion:@escaping (Snapshot)->Void) {
+        if context.isPreview { completion(placeholder(in:context)); return }
+        Task { completion(await makeTimetable(source:source,theme:.glass,art:true).entries[0]) }
+    }
+    func getTimeline(in context:Context,completion:@escaping (Timeline<Snapshot>)->Void) {
+        Task { completion(await makeTimetable(source:source,theme:.glass,art:true)) }
+    }
+}
+
+private struct QuickTimetable: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind:"timetable-quick-620",provider:QuickProvider()) { entry in
+            ScheduleFace(entry:entry)
+        }.configurationDisplayName("РГРТУ · 620")
+            .description("Быстрое расписание группы 620 без настройки")
+            .supportedFamilies([.systemSmall,.systemMedium])
+    }
+}
+
+@main struct OpenScheduleWidgets: WidgetBundle {
+    var body: some Widget {
+        Timetable()
+        QuickTimetable()
     }
 }

@@ -17,11 +17,12 @@ struct Panel:View {
         VStack {
             HStack {Text(page.rawValue).bold();Spacer();Button("[ Закрыть ]"){dismiss()} }
                 .padding(.vertical,16)
-            ScrollView {
+            ScrollView(showsIndicators:false) {
                 VStack(alignment:.leading,spacing:18) {
                     switch page {
                     case .setup: setup
                     case .style: style
+                    case .widgets: WidgetSetup()
                     case .tasks,.makeup: Organizer(kind:page.rawValue)
                     case .campus: campus
                     case .dino: Runner()
@@ -160,34 +161,7 @@ struct Panel:View {
         }
     }
     var style:some View {
-        Group {
-            Toggle("Фон",isOn:$store.saved.config.art)
-            Toggle("Центрировать пары",isOn:$store.saved.config.center)
-            Picker("Оформление",selection:$store.saved.config.frame) {
-                ForEach(["Линии","Карточки","Рамки","Орнамент"],id:\.self) {Text($0)}
-            }.pickerStyle(.segmented)
-            Text("Заливка карточек · \(Int(store.config.opacity*100))%")
-            Slider(value:$store.saved.config.opacity,in:0...1)
-            Picker("Питомец",selection:$store.saved.config.cat) {
-                ForEach(pets.indices,id:\.self) { n in Text(pets[n].0).tag(n) }
-            }
-            Personalize()
-            Toggle("Звук питомца",isOn:$sounds)
-            if store.config.cat != 0 {Pet(number:store.config.cat)}
-            ForEach(Skin.allCases,id:\.self) { skin in
-                Button {store.saved.config.skin = skin} label:{
-                    VStack {
-                        if skin == .mac {Stripe()}
-                        HStack {
-                            Text(skin.rawValue).font(skin.font(16)).bold()
-                            Spacer()
-                            Text(skin == s ? "[ ✓ ]" : "08:10").foregroundStyle(skin.accent)
-                        }
-                    }.padding(16).foregroundStyle(skin.fg).background(Paper(skin:skin)).border(s.fg.opacity(0.35))
-                }
-            }
-            if s == .custom { CustomColors() }
-        }
+        AppearanceControls()
     }
     var campus:some View { Campus() }
 }
@@ -247,7 +221,7 @@ struct LessonInfo:View {
     @State var status = ""
     let calendar = EKEventStore()
     var body:some View {
-        ScrollView {
+        ScrollView(showsIndicators:false) {
             VStack(alignment:.leading,spacing:20) {
                 Button("[ Закрыть ]"){dismiss()}
                 Text(lesson.title).bold().font(store.skin.font(20))

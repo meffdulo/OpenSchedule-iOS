@@ -10,7 +10,7 @@ xcrun simctl launch "$id" org.meffdulo.OpenSchedule
 sleep 6
 mkdir -p screenshots
 xcrun simctl io "$id" screenshot screenshots/first-launch.png
-for style in shh mac; do
+for style in shh mac glass; do
   xcrun simctl terminate "$id" org.meffdulo.OpenSchedule
   xcrun simctl launch "$id" org.meffdulo.OpenSchedule "preview=$style"
   sleep 4

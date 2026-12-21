@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 mkdir -p Media
 base=../android/app/src/main
 cp "$base"/assets/fonts/*.ttf "$base"/assets/licenses/SIL-OFL-1.1.txt ../CREDITS.md ../LICENSE Media/
+cp "$base"/assets/fonts/unifont.otf "$base"/assets/fonts/unifont-source.txt Media/
 cp "$base"/res/drawable-nodpi/shhware_eye_background.webp Media/
 for file in "$base"/feature-res/themes/*/res/drawable-nodpi/{scene_*,backdrop_*,lily_*,higan_bloom*,emblem_*}; do
   if test -f "$file"; then cp "$file" Media/; fi
@@ -37,3 +38,4 @@ mkdir -p Payload
 ditto build/Build/Products/Release-iphoneos/OpenSchedule.app Payload/OpenSchedule.app
 test -x Payload/OpenSchedule.app/PlugIns/Timetable.appex/Timetable
 ditto -c -k --keepParent Payload OpenSchedule-unsigned.ipa
+python3 verify_ipa.py

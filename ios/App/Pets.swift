@@ -26,5 +26,7 @@ let pets: [(String,String)] = [
     ("Iris","iris"),
     ("Kuro","kuro"),
     ("Gin","gin"),
-    ("Ash","ash"), ("Dino","dino")
+    ("Ash","ash"), ("Dino","dino"),
+    ("Macintosh ‘84","macintosh"),
+    ("Apple · Liquid Glass","glass_apple")
 ]

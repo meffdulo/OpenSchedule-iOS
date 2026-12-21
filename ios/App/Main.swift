@@ -22,7 +22,7 @@ import AVFoundation
     }
 }
 enum Page:String,CaseIterable,Identifiable {
-    case setup = "Настройки", tasks = "Задачи", makeup = "Отработки", campus = "Университет", history = "Изменения", style = "Оформление", terminal = "Терминал", dino = "Dino", help = "Вопросы и ответы"
+    case setup = "Настройки", tasks = "Задачи", makeup = "Отработки", campus = "Университет", history = "Изменения", style = "Оформление", widgets = "Виджеты", terminal = "Терминал", dino = "Dino", help = "Вопросы и ответы"
     var id:String { rawValue }
 }
 struct Home: View {
@@ -33,6 +33,24 @@ struct Home: View {
     @State var previousDay = Date().day
     var s:Skin {store.skin}
     var body:some View {
+        Group {
+            if page == .style {
+                AppearanceScreen { page = nil }
+            } else {
+                scheduleScreen
+            }
+        }
+        .sheet(item: Binding(get:{ page == .style ? nil : page },set:{ page = $0 })) { p in
+            Panel(page:p).environmentObject(store)
+        }
+        .sheet(item:$lesson) { l in LessonInfo(lesson:l).environmentObject(store) }
+        .onAppear { if store.source.group.isEmpty {page = .setup} }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) { _ in
+            if store.selected == previousDay && previousDay != Date().day {store.select(Date())}
+            previousDay = Date().day
+        }
+    }
+    private var scheduleScreen: some View {
         VStack(spacing:0) {
             if s == .mac {Stripe()}
             HStack {
@@ -40,10 +58,15 @@ struct Home: View {
                 Spacer()
                 Button(store.source.kind == "РГРТУ" ? "Группы" : store.source.kind) {page = .setup}
                 Spacer()
-                Button {page = .style} label: {Text(s == .mac ? "⌘" : "§").font(s.font(24)).bold().frame(width:44,height:44)}.accessibilityLabel("Оформление")
+                Button {page = .style} label: {
+                    Group {
+                        if s == .glass { Image(systemName:"apple.logo").font(.system(size:23,weight:.medium)) }
+                        else { Text(s == .mac ? "⌘" : "§").font(s.font(24)).bold() }
+                    }.frame(width:44,height:44)
+                }.accessibilityLabel("Оформление")
             }
             if menu {
-                ScrollView {
+                ScrollView(showsIndicators:false) {
                     ForEach(Page.allCases) { p in
                         Button {page = p;menu = false} label:{
                             HStack {Text("[ "+p.rawValue+" ]");Spacer();Text("›")}.padding(.vertical,13).contentShape(Rectangle())
@@ -52,9 +75,9 @@ struct Home: View {
                     }
                 }
             } else {
-                ScrollView {
+                ScrollView(showsIndicators:false) {
                     VStack(alignment:.leading,spacing:12) {
-                        if store.config.cat > 0 { Pet(number:store.config.cat) }
+                        if store.config.cat > 0 { Pet(number:store.config.cat).frame(height:60) }
                         rule
                         HStack {
                             Text("Группа "+store.source.group)
@@ -72,8 +95,9 @@ struct Home: View {
                             }
                             Text("Обновлено "+week.fetched.fmt("dd.MM HH:mm")+" МСК").font(s.font(11)).opacity(0.65)
                         } else if store.busy {ProgressView().frame(maxWidth:.infinity)}
-                    }
-                }.refreshable {await store.refresh()}
+                    }.padding(.bottom,12)
+                }.scrollClipDisabled(false)
+                .refreshable {await store.refresh()}
                 HStack {
                     Button(store.busy ? "[ … ]" : "[ Обновить ]") { Task {await store.refresh()} }.disabled(store.busy)
                     Spacer()
@@ -86,13 +110,6 @@ struct Home: View {
         .buttonStyle(.plain).padding(.horizontal,16).font(s.font(15)).foregroundStyle(s.fg).tint(s.accent)
         .background(Paper(skin:s,art:store.config.art).ignoresSafeArea())
         .preferredColorScheme(s.pale ? .light : .dark)
-        .sheet(item:$page) { p in Panel(page:p).environmentObject(store) }
-        .sheet(item:$lesson) { l in LessonInfo(lesson:l).environmentObject(store) }
-        .onAppear { if store.source.group.isEmpty {page = .setup} }
-        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) { _ in
-            if store.selected == previousDay && previousDay != Date().day {store.select(Date())}
-            previousDay = Date().day
-        }
     }
     var rule:some View {Rectangle().fill(s.fg.opacity(0.24)).frame(height:1)}
     var calendar:some View {
@@ -116,7 +133,13 @@ struct Home: View {
                     let selected = store.selected == d
                     Button {store.select(d)} label:{
                         Text(d.fmt("EE\nd")).multilineTextAlignment(.center).frame(maxWidth:.infinity,minHeight:44)
-                            .foregroundStyle(selected ? s.bg : s.fg).background(selected ? s.fg : Color.clear)
+                            .foregroundStyle(selected ? (s == .glass ? s.fg : s.bg) : s.fg)
+                            .background {
+                                if selected {
+                                    if s == .glass { GlassSurface(opacity:0.7,highlighted:true) }
+                                    else { s.fg }
+                                }
+                            }
                             .contentShape(Rectangle())
                     }
                 }
@@ -164,9 +187,15 @@ struct LessonRow:View {
             }
         }.multilineTextAlignment(config.center ? .center : .leading)
             .frame(maxWidth:.infinity,alignment:config.center ? .center : .leading).padding(10)
-            .background(s.panel.opacity(l.active(now) ? 0.9 : config.frame == "Линии" ? 0 : config.opacity))
-            .overlay(Rectangle().stroke(s.fg.opacity(config.frame == "Рамки" || s == .mac ? 0.6 : 0)))
-            .overlay {if config.frame == "Орнамент" {Ornament(skin:s)}}
+            .background {
+                if s == .glass && config.frame != "Линии" {
+                    GlassSurface(opacity:config.opacity,highlighted:l.active(now))
+                } else {
+                    s.panel.opacity(l.active(now) ? 0.9 : config.frame == "Линии" ? 0 : config.opacity)
+                }
+            }
+            .overlay(Rectangle().stroke(s != .glass && (config.frame == "Рамки" || config.frame == "Орнамент" || (s == .mac && config.frame != "Линии")) ? s.border : .clear).allowsHitTesting(false))
+            .overlay {if config.frame == "Орнамент" {Ornament(skin:s).allowsHitTesting(false)}}
             .opacity(ended ? 0.55 : 1)
     }
 }
@@ -180,20 +209,22 @@ struct Pet:View {
     var body:some View {
         if custom, let pic = UIImage(contentsOfFile:personalURL(true).path) {
             Image(uiImage:pic).resizable().scaledToFit().frame(height:54).frame(maxWidth:.infinity)
+        } else if pets.indices.contains(number), ["macintosh","glass_apple"].contains(pets[number].1) {
+            AppleCompanion(key:pets[number].1)
         } else {
         TimelineView(.animation(minimumInterval:0.14,paused:reduce)) { t in
-            if let sheet = UIImage(named:"pet_"+pets[number].1)?.cgImage {
+            if pets.indices.contains(number), let sheet = bundledArtwork("pet_"+pets[number].1)?.cgImage {
                 let key = pets[number].1
                 let width = number <= 6 ? 36 : key == "ash" ? 32 : key == "dino" ? sheet.width : sheet.height
                 let height = key == "ash" ? 32 : sheet.height
                 let index = reduce ? 0 : Int(t.date.timeIntervalSince1970*6)%(key == "ash" ? 4 : max(1,sheet.width/width))
                 if let frame = sheet.cropping(to:CGRect(x:index*width,y:0,width:width,height:height)) {
-                    Image(decorative:frame,scale:1).interpolation(.none).resizable().scaledToFit().frame(height:48)
+                    Image(decorative:frame,scale:1).interpolation(.none).resizable().scaledToFit().frame(width:64,height:48)
                         .offset(y:jump ? -14 : 0).frame(maxWidth:.infinity)
                 }
             }
         }.onTapGesture {
-            if sounds {
+            if sounds && pets.indices.contains(number) {
                 let key = pets[number].1
                 let name = key == "ash" ? "cat_softpaw_meow" : key == "demon_1" ? "lilith_reaction" : "cat_meow"
                 if let url = Bundle.main.url(forResource:name,withExtension:"mp3") {

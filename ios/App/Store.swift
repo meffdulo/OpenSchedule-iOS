@@ -3,6 +3,11 @@ import UserNotifications
 import WidgetKit
 import BackgroundTasks
 
+struct ThemePreferences: Codable {
+    var art: Bool
+    var frame: String
+    var pet: Int
+}
 struct Settings: Codable {
     var source = Source()
     var skin = Skin.shh
@@ -10,6 +15,8 @@ struct Settings: Codable {
     var lead = 0, tasks = 0, makeups = 0, cat = 1
     var opacity = 0.25
     var frame = "Линии"
+    var themes: [String:ThemePreferences]?
+    var applePetDefaultsVersion: Int?
 }
 struct Saved: Codable {
     var config = Settings()
@@ -32,14 +39,46 @@ struct Saved: Codable {
     var config: Settings { saved.config }
     var skin:Skin { config.skin }
     var source:Source { config.source }
+    func chooseTheme(_ theme: Skin) {
+        guard theme != skin else { return }
+        var config = saved.config
+        var preferences = config.themes ?? [:]
+        preferences[config.skin.rawValue] = ThemePreferences(art:config.art,frame:config.frame,pet:config.cat)
+        let defaultPets: [Skin:Int] = [.soft:27,.uni:0,.lain:21,.eye:22,.night:23,.light:23,.kyo:25,
+                                      .mac:29,.glass:30]
+        let next = preferences[theme.rawValue] ?? ThemePreferences(
+            art:true, frame:theme == .glass ? "Карточки" : theme.ornate ? "Орнамент" : "Линии", pet:defaultPets[theme] ?? 1)
+        config.skin = theme
+        config.art = next.art
+        config.frame = next.frame
+        config.cat = next.pet
+        config.themes = preferences
+        UserDefaults.standard.set(false,forKey:"myPet")
+        saved.config = config
+    }
     init() {
         saved = (try? JSONDecoder().decode(Saved.self,from:UserDefaults.standard.data(forKey:"saved") ?? Data())) ?? Saved()
+        if saved.config.applePetDefaultsVersion == nil {
+            if saved.config.skin == .mac && saved.config.cat == 1
+                && !UserDefaults.standard.bool(forKey:"myPet") {
+                saved.config.cat = 29
+            }
+            if saved.config.themes?[Skin.mac.rawValue]?.pet == 1 {
+                saved.config.themes?[Skin.mac.rawValue]?.pet = 29
+            }
+            saved.config.applePetDefaultsVersion = 1
+            if let data = try? JSONEncoder().encode(saved) {
+                UserDefaults.standard.set(data,forKey:"saved")
+            }
+        }
         visible = Cache.read(source,selected)
         #if targetEnvironment(simulator) && DEBUG
         if let arg = ProcessInfo.processInfo.arguments.first(where: {$0.hasPrefix("preview=")}) {
             var demo = Saved()
             demo.config.source.group = "Демо"
-            demo.config.skin = arg == "preview=mac" ? .mac : .shh
+            demo.config.skin = arg == "preview=mac" ? .mac : arg == "preview=glass" ? .glass : .shh
+            demo.config.cat = demo.config.skin == .glass ? 30 : demo.config.skin == .mac ? 29 : 1
+            if demo.config.skin == .glass { demo.config.frame = "Карточки" }
             saved = demo
             selected = Date().monday
             var w = Week(monday:selected,parity:"Знаменатель",url:Network.base+"group")

@@ -12,15 +12,15 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: 1.3.0
-    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 1.3.1
+    CURRENT_PROJECT_VERSION: 2
     TARGETED_DEVICE_FAMILY: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 targets:
   OpenSchedule:
     type: application
     platform: iOS
-    sources: [App, Shared, Media]
+    sources: [App, Shared, Media, ThemeAssets]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.meffdulo.OpenSchedule
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -28,6 +28,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: OpenSchedule
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
@@ -36,7 +38,7 @@ targets:
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [org.meffdulo.OpenSchedule.refresh]
         NSCalendarsWriteOnlyAccessUsageDescription: Добавление выбранных пар в календарь.
-        UIAppFonts: [jetbrains_mono.ttf, fira_code.ttf]
+        UIAppFonts: [jetbrains_mono.ttf, fira_code.ttf, unifont.otf]
     dependencies:
       - target: Timetable
         embed: true
@@ -45,7 +47,7 @@ targets:
   Timetable:
     type: app-extension
     platform: iOS
-    sources: [Widget, Shared, Media]
+    sources: [Widget, Shared, Media, ThemeAssets]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.meffdulo.OpenSchedule.Timetable
       SKIP_INSTALL: YES
@@ -57,7 +59,9 @@ targets:
       path: WidgetInfo.plist
       properties:
         CFBundleDisplayName: Расписание
-        UIAppFonts: [jetbrains_mono.ttf, fira_code.ttf]
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIAppFonts: [jetbrains_mono.ttf, fira_code.ttf, unifont.otf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   ParserChecks:
